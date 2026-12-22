@@ -23,3 +23,11 @@ test('every spot has texts in every language', () => {
     }
   }
 });
+
+test('every spot is complete and belongs to a known region', () => {
+  for (const { id, region, lat, lon, windPoint, goodDirs, badDirs } of SPOTS) {
+    assert.ok(LANGUAGES.en.regions[region], id);
+    assert.ok([lat, lon, ...windPoint, ...goodDirs, ...badDirs].every(Number.isFinite), id);
+  }
+  assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length);
+});

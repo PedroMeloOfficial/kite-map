@@ -597,3 +597,36 @@ footer {
 .verdict.no-kite {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* season peak */
+.peak {
+  margin-top: 20px;
+}
+.peak h2 {
+  margin-top: 0;
+}
+.peak-hours {
+  font-size: 52px;
+  font-weight: 800;
+  font-stretch: 115%;
+  line-height: 1.05;
+}
+.peak-month {
+  font-weight: 600;
+}
+
+/* name beside a pin that groups several spots */
+.pin-name {
+  position: absolute;
+  top: 9px;
+  left: 54px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: #fff;
+  color: #0a2530;
+  font:
+    600 14px Archivo,
+    sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px #0006;
+}

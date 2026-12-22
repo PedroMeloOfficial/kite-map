@@ -51,10 +51,9 @@ test('bad days say why', () => {
   assert.equal(rateDay(spot, [], limits).verdict, 'dayOver');
 });
 
-test('gusts, rain and unconfirmed spots are never plain good', () => {
+test('gusts and rain are never plain good', () => {
   assert.equal(rateDay(spot, day([14, 14, 14], { gust: 26 }), limits).verdict, 'caution');
   assert.equal(rateDay(spot, day([14, 14, 14], { rain: 70 }), limits).verdict, 'caution');
-  assert.equal(rateDay({ ...spot, unconfirmed: true }, day([14, 14, 14]), limits).rating, 'maybe');
 });
 
 /* Barra da Tijuca, 24 and 27 December 2026, 6:00 to 18:00, from Open-Meteo. */

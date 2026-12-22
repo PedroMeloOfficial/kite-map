@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
     <link rel="stylesheet" href="css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin="anonymous" defer></script>
     <script type="module" src="js/app.js"></script>
   </head>
   <body>
@@ -19,7 +20,8 @@
         <div id="map" role="region" aria-label="Map"></div>
         <div class="regions">
           <button data-region="all" data-i18n="regionAll">All</button>
-          <button data-region="br" data-i18n="regionBrazil">Brazil</button>
+          <button data-region="ne" data-i18n="regionNe">Northeast</button>
+          <button data-region="rj" data-i18n="regionRj">Rio</button>
           <button data-region="bc" data-i18n="regionBc">BC</button>
         </div>
       </div>
@@ -41,7 +43,7 @@
           <label for="weight"><span data-i18n="weight">Weight</span> <output id="weight-value"></output></label>
           <input type="range" id="weight" min="35" max="120" step="1">
           <label for="min-wind"><span data-i18n="minWind">Minimum wind</span> <output id="min-wind-value"></output></label>
-          <input type="range" id="min-wind" min="8" max="18" step="1">
+          <input type="range" id="min-wind" min="7" max="18" step="1">
           <p class="label" id="level-name" data-i18n="level">Level</p>
           <div class="segments" id="level" role="group" aria-labelledby="level-name"></div>
           <label for="language"><span data-i18n="language">Language</span></label>

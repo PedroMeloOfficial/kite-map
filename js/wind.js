@@ -92,8 +92,7 @@ export function rateDay(spot, hours, limits) {
   if (rain >= 60) cautions.push({ type: 'rain', value: rain });
 
   let verdict = 'good';
-  if (spot.unconfirmed) verdict = 'unconfirmed';
-  else if (window.length < MIN_SESSION_HOURS) verdict = 'short';
+  if (window.length < MIN_SESSION_HOURS) verdict = 'short';
   else if (cautions.length) verdict = 'caution';
 
   const rating = verdict === 'good' ? 'good' : 'maybe';

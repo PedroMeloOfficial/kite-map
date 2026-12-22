@@ -24,7 +24,8 @@ export default {
   page: {
     title: 'Kite map',
     regionAll: 'All',
-    regionBrazil: 'Brazil',
+    regionNe: 'Northeast',
+    regionRj: 'Rio',
     regionBc: 'BC',
     tabNow: 'Now',
     tabSeason: 'Best season',
@@ -41,6 +42,7 @@ export default {
     disclaimer:
       'The suggested kite is an estimate from weight and wind; board, gusts and level change the choice. Check at the spot, with a school or local riders, before going in the water.',
   },
+  regions: { rj: 'Rio', ne: 'Northeast', bc: 'BC' },
   levels: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
   knots: (n) => `${n} knots`,
   upToKnots: (n) => `up to ${n} knots`,
@@ -66,7 +68,6 @@ export default {
     good: 'Good to go',
     caution: 'Rideable, with care',
     short: 'Short window',
-    unconfirmed: 'There is wind',
     dayOver: 'The day is over',
     tooStrong: 'Too much wind',
     offshore: 'Bad direction',
@@ -117,8 +118,15 @@ export default {
   localSeason: (season) => `Season: ${season}`,
   localSeasonNote: (source) =>
     `Source: ${source}. The model history is hidden here because it cannot see the thermal wind and would rate every month as bad.`,
-  bestMonths: (months) => `Best months: ${months}`,
-  noBestMonth: 'No month stands out with these settings',
+  seasonPeak: 'Season peak',
+  peakMonth: (month, days) => `of usable wind in ${month}, over ${days} good days`,
+  seasonSummary: ({ from, to, low, lowDays }) => {
+    const weakest = `The weakest month is ${low}, with ${lowDays} good days.`;
+    if (!from) return `There is wind all year round. ${weakest}`;
+    return `The season ${from === to ? `is ${from}` : `runs from ${from} to ${to}`}. ${weakest}`;
+  },
+  noSeason: 'Hardly any usable wind with these settings',
+  goodDaysPerMonth: 'Good days per month',
   chartNote: ({ hours, min, max, from, to }) =>
     `% of days with at least ${hours} hours in a row between ${min} and ${max} knots, in daylight. Years ${from} to ${to}.`,
   chartLegend: {
@@ -130,8 +138,8 @@ export default {
   monthLabel: ({ month, good, other, strong }) =>
     `${month}: ${good}% of days with good direction, ${other}% from another direction, ${strong}% above your limit`,
   monthRatings: { great: 'great', good: 'good', sometimes: 'sometimes', rare: 'rare' },
-  monthText: (days, wind) =>
-    `About ${days} good days in the month${wind ? `, averaging ${wind} knots` : ''}.`,
+  monthText: ({ days, hours, wind }) =>
+    `About ${days} good days and ${hours} hours of usable wind${wind ? `, averaging ${wind} knots` : ''}.`,
   whereToGo: (month) => `Where to go in ${month}?`,
   whereToGoHint: 'Tap another month in the chart to compare.',
   inSeason: 'in season',

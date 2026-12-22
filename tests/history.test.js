@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { monthlyStats, packHistory, rateMonth } from '../js/history.js';
+import { findSeason, monthlyStats, packHistory, rateMonth } from '../js/history.js';
 
 const spot = { goodDirs: [55, 250], badDirs: [290, 45] };
 const limits = { min: 12, max: 20 };
@@ -31,7 +31,8 @@ test('each day lands in the right month and group', () => {
     ]),
   );
   const months = monthlyStats(spot, packed, limits);
-  assert.deepEqual(months[0], { good: 25, otherDirection: 25, strong: 25, wind: 15 });
+  /* 11 daylight hours, from 7:00 to 17:00 */
+  assert.deepEqual(months[0], { good: 25, otherDirection: 25, strong: 25, days: 1, hours: 11, wind: 15 });
   assert.equal(months[6].good, 100);
   assert.equal(months[6].wind, 16);
   assert.equal(months[3].good, 0);
@@ -48,4 +49,21 @@ test('month rating uses the rounded percentage', () => {
   assert.equal(rateMonth(30).label, 'good');
   assert.equal(rateMonth(14.6).label, 'sometimes');
   assert.equal(rateMonth(3).label, 'rare');
+});
+
+test('season is the peak and its neighbours above average', () => {
+  /* rideable days published by Let's Kite for Garry Point: season March to August, peak in May */
+  const days = [12, 13, 17, 21.5, 22, 18.5, 18, 17, 15.5, 15, 11.5, 13.5];
+  const season = findSeason(days.map((d) => ({ days: d, hours: d * 7 })));
+  assert.deepEqual(season, { peak: 4, from: 2, to: 7, low: 10 });
+});
+
+test('season may cross the end of the year', () => {
+  const days = [20, 5, 5, 5, 5, 5, 5, 5, 5, 5, 18, 22];
+  const { from, to, peak } = findSeason(days.map((d) => ({ days: d, hours: d })));
+  assert.deepEqual([from, peak, to], [10, 11, 0]);
+});
+
+test('no season without usable wind', () => {
+  assert.equal(findSeason(Array(12).fill({ days: 0, hours: 0 })), null);
 });

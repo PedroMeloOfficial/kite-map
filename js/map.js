@@ -12,11 +12,12 @@ const LAND = [246, 241, 224];
 const ROAD = [226, 217, 190];
 const TILE_SIZE = 256;
 const PIN_SIZE = 46;
-const GROUP_BELOW_ZOOM = 8;
+const CLUSTER_RADIUS = 48;
+const CLOSE_ZOOM = 8;
 
 const markers = {};
 let map = null;
-let groupMarker = null;
+let clusters = null;
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
@@ -62,21 +63,24 @@ function createSolidLayer() {
   return new SolidLayer({ maxZoom: 16, attribution: 'Map: Esri, HERE, Garmin, © OpenStreetMap' });
 }
 
-const pinIcon = (text, classes = '') =>
+const pinIcon = (text, classes = '', label = '') =>
   L.divIcon({
     className: '',
     iconSize: [PIN_SIZE, PIN_SIZE],
-    html: `<div class="pin ${classes}">${text}</div>`,
+    html: `<div class="pin ${classes}">${text}</div>${label}`,
   });
 
-function createMarker(position, name, text, onClick) {
-  return L.marker(position, { title: name, alt: name, icon: pinIcon(text) })
+function createMarker(spot, onClick) {
+  const { lat, lon, name } = spot;
+  const marker = L.marker([lat, lon], { title: name, alt: name, icon: pinIcon('…') })
     .bindTooltip(name, { permanent: true, direction: 'right', offset: [24, 0] })
     .on('click', onClick);
+  marker.spot = spot;
+  return marker;
 }
 
 export function initMap(container, onPick) {
-  if (!window.L) {
+  if (!window.L?.markerClusterGroup) {
     container.innerHTML = `<p class="map-error">${t().mapError}</p>`;
     return;
   }
@@ -92,26 +96,29 @@ export function initMap(container, onPick) {
   createSolidLayer().addTo(map);
   L.tileLayer(`${ESRI_URL}Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16 }).addTo(map);
 
+  clusters = L.markerClusterGroup({
+    maxClusterRadius: CLUSTER_RADIUS,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: false,
+    animate: false,
+    iconCreateFunction: clusterIcon,
+  }).addTo(map);
   for (const spot of SPOTS) {
-    markers[spot.id] = createMarker([spot.lat, spot.lon], spot.name, '…', () => onPick(spot.id));
+    markers[spot.id] = createMarker(spot, () => onPick(spot.id));
+    clusters.addLayer(markers[spot.id]);
   }
-  const bcCount = SPOTS.filter((s) => s.region === 'bc').length;
-  groupMarker = createMarker([49.3, -123.2], 'British Columbia', bcCount, () => showRegion('bc'));
-
-  map.on('zoomend', groupDistantPins);
-  map.whenReady(groupDistantPins);
   showRegion('all');
 }
 
-/* From far away the BC spots overlap, so they become a single pin with the count. */
-function groupDistantPins() {
-  const isFar = map.getZoom() < GROUP_BELOW_ZOOM;
-  for (const spot of SPOTS) {
-    if (isFar && spot.region === 'bc') markers[spot.id].remove();
-    else markers[spot.id].addTo(map);
-  }
-  if (isFar) groupMarker.addTo(map);
-  else groupMarker.remove();
+/* Spots too close to each other become one pin with the count, named "Region" or "Spot +2". */
+function clusterIcon(cluster) {
+  const spots = cluster.getAllChildMarkers().map((marker) => marker.spot);
+  const [first] = spots;
+  const region = SPOTS.filter((s) => s.region === first.region);
+  const isSameRegion = spots.every((s) => s.region === first.region);
+  const partialName = `${first.name} +${spots.length - 1}`;
+  const name = spots.length === region.length ? t().regions[first.region] : partialName;
+  return pinIcon(spots.length, '', isSameRegion ? `<span class="pin-name">${name}</span>` : '');
 }
 
 export function showRegion(region) {
@@ -128,7 +135,7 @@ export function showRegion(region) {
 export function focusSpot(spot, fromMap) {
   if (!map) return;
   if (!fromMap) map.setView([spot.lat, spot.lon], 12);
-  else if (map.getZoom() < GROUP_BELOW_ZOOM) map.setView([spot.lat, spot.lon], 11);
+  else if (map.getZoom() < CLOSE_ZOOM) map.setView([spot.lat, spot.lon], 11);
 }
 
 function pinContent(spot) {
@@ -158,4 +165,5 @@ export function updatePins() {
     markers[spot.id].setIcon(pinIcon(text, `${rating} ${isSelected ? 'on' : ''}`));
     markers[spot.id].setZIndexOffset(isSelected ? 1000 : 0);
   }
+  clusters.refreshClusters();
 }

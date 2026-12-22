@@ -1,7 +1,7 @@
 /* "Best season" tab: good months of each spot and comparison between spots. */
 
-import { FIRST_YEAR, LAST_YEAR, MIN_SESSION_HOURS } from '../config.js';
-import { rateMonth } from '../history.js';
+import { historyRange, MIN_SESSION_HOURS } from '../config.js';
+import { findSeason, rateMonth } from '../history.js';
 import { spotText, t } from '../i18n/index.js';
 import { spotMonths } from '../results.js';
 import { SPOTS } from '../spots.js';
@@ -18,8 +18,8 @@ export function seasonView(spot) {
 
 function loadingNote() {
   if (state.historyError) return errorNote(state.historyError, 'history');
-  const years = LAST_YEAR - FIRST_YEAR + 1;
-  return `<p class="note">${t().loadingHistory(years)}</p>`;
+  const { from, to } = historyRange();
+  return `<p class="note">${t().loadingHistory(to - from + 1)}</p>`;
 }
 
 const sourceLink = ({ source: [name, url] }) => `<a href="${url}">${name}</a>`;
@@ -45,16 +45,25 @@ function localSeason(spot) {
     <div class="months">${buttons.join('')}</div>${seasonStrip(spot)}`;
 }
 
-function bestMonths(months) {
-  const best = months
-    .map(({ good }, index) => ({ good, index }))
-    .sort((a, b) => b.good - a.good)
-    .slice(0, 3)
-    .filter(({ good }) => good >= 5)
-    .sort((a, b) => a.index - b.index)
-    .map(({ index }) => t().months[index]);
-  if (!best.length) return t().noBestMonth;
-  return t().bestMonths(new Intl.ListFormat(t().locale).format(best));
+/* Headline of the tab: how much usable wind the best month has, and when the season is. */
+function seasonPeak(months) {
+  const season = findSeason(months);
+  if (!season) return `<h2>${t().noSeason}</h2>`;
+  const { peak, from, to, low } = season;
+  const names = t().months;
+  const summary = t().seasonSummary({
+    from: from === (to + 1) % 12 ? null : names[from],
+    to: names[to],
+    low: names[low],
+    lowDays: Math.round(months[low].days),
+  });
+  return `
+    <section class="peak">
+      <h2>${t().seasonPeak}</h2>
+      <p class="peak-hours">${Math.round(months[peak].hours)} h</p>
+      <p class="peak-month">${t().peakMonth(names[peak], Math.round(months[peak].days))}</p>
+      <p class="small">${summary}</p>
+    </section>`;
 }
 
 function monthChart(spot, months) {
@@ -62,10 +71,15 @@ function monthChart(spot, months) {
   const selected = months[state.month];
   const { rating, label } = rateMonth(selected.good);
   const wind = Math.round(selected.wind);
-  const note = t().chartNote({ hours: MIN_SESSION_HOURS, ...windLimits(), from: FIRST_YEAR, to: LAST_YEAR });
-  const goodDays = Math.round(selected.good * 0.3);
+  const note = t().chartNote({ hours: MIN_SESSION_HOURS, ...windLimits(), ...historyRange() });
+  const monthText = t().monthText({
+    days: Math.round(selected.days),
+    hours: Math.round(selected.hours),
+    wind,
+  });
   return `
-    <h2>${bestMonths(months)}</h2>
+    ${seasonPeak(months)}
+    <h2>${t().goodDaysPerMonth}</h2>
     <p class="small">${note}</p>
     <div class="months">${months.map(monthColumn).join('')}</div>${seasonStrip(spot)}
     <div class="legend">
@@ -73,7 +87,7 @@ function monthChart(spot, months) {
       ${months.some((m) => m.strong >= 1) ? legendItem('maybe', chartLegend.strong) : ''}
       ${spot.season ? legendItem('kite', chartLegend.season(sourceLink(spot))) : ''}
     </div>
-    ${verdictPanel(rating, `${capitalize(monthNames[state.month])}: ${t().monthRatings[label]}`, t().monthText(goodDays, wind), selected.wind)}`;
+    ${verdictPanel(rating, `${capitalize(monthNames[state.month])}: ${t().monthRatings[label]}`, monthText, selected.wind)}`;
 }
 
 function monthColumn({ good, otherDirection, strong }, i) {
