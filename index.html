@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de kite</title>
+<meta name="description" content="Mapa de picos de kitesurf: melhor época do ano, previsão da semana e tamanho de kite pelo seu peso.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 22C5 8 27 8 29 22 23 15 9 15 3 22Z' fill='%23e6215b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b2029);--ink:light-dark(#0a2530,#eaf4f5);--soft:light-dark(#4d646d,#a3bac1);
+--fill:light-dark(#e9f2f3,#15323d);--line:light-dark(#c9d8db,#2a4a56);--sea:light-dark(#087e95,#2fb3c9);
+--mute:light-dark(#b4c4c9,#48656f);--kite:light-dark(#d81550,#ff5c88);
+--good:light-dark(#0a7146,#55cf98);--maybe:light-dark(#8f5200,#f0b14c);--bad:light-dark(#ab2a1d,#ff8f80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Archivo,system-ui,sans-serif}
+h1,h2,h3,p,ul{margin:0}button,input{font:inherit;color:inherit}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--kite);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 480px;height:100dvh}
+.mapbox{position:relative;background:#6bbdd1}
+#map{position:absolute;inset:0;background:#6bbdd1}
+#panel{overflow-y:auto;padding:24px 24px 40px}
+.regions{position:absolute;z-index:500;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.regions button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
+.pin{color-scheme:light;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fff;color:#0a2530;border:4px solid #8ea3aa;font:700 15px/1 Archivo,sans-serif;font-stretch:85%;box-shadow:0 2px 8px #0007}
+.pin.good{border-color:#12a267}.pin.maybe{border-color:#eb9a1c}.pin.bad{border-color:#d2503f}
+.pin.on{outline:4px solid #ff3d74;outline-offset:1px}
+.leaflet-tooltip{font:600 14px Archivo,sans-serif}
+h1{font-size:34px;line-height:1.05;font-weight:800;font-stretch:112%}
+h2{font-size:19px;line-height:1.25;font-weight:700;margin:30px 0 4px}
+.sub{color:var(--soft)}.small{font-size:14px;color:var(--soft)}
+.spots{display:flex;gap:6px;overflow-x:auto;margin:0 -24px 20px;padding:3px 24px}
+.spots button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--fill);cursor:pointer;font-weight:500}
+.spots [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin:20px 0 0;border-bottom:2px solid var(--line)}
+.tabs button{min-height:48px;border:0;background:none;font-weight:600;font-size:17px;color:var(--soft);cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-2px}
+.tabs [aria-selected=true]{color:var(--ink);border-color:var(--kite)}
+.note{margin-top:14px;padding:12px 14px;border-radius:6px;background:var(--fill);font-size:15px}
+.note b{color:var(--maybe)}
+</style>
+<style>
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;align-items:center;margin-top:20px}
+.verdict strong{display:block;font-size:26px;line-height:1.12;font-weight:800;font-stretch:108%}
+.good{color:var(--good)}.maybe{color:var(--maybe)}.bad{color:var(--bad)}
+.verdict p{margin-top:6px}
+.kite{text-align:center}.kite svg{width:100%;height:92px;display:block}
+.kite output{display:block;font-size:30px;font-weight:800;font-stretch:115%;line-height:1}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+.days button{min-height:74px;padding:6px 0;border:2px solid transparent;border-radius:6px;background:var(--fill);cursor:pointer;font-size:14px;line-height:1.3}
+.days b{display:block;font-size:19px;line-height:1.2}.days [aria-pressed=true]{border-color:var(--ink)}
+.days i{font-style:normal;font-weight:700}
+.scroll{overflow-x:auto;margin-top:12px}
+table.hours{border-collapse:collapse;width:100%;min-width:430px;table-layout:fixed;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+.hours th{font-weight:500;color:var(--soft);padding:3px 0}.hours th:first-child{width:62px;text-align:left}
+.hours td{padding:3px 0}.hours .bars td{height:120px;padding:0 1px;vertical-align:bottom;position:relative}
+.bar{display:block;position:relative;border-radius:4px 4px 0 0;background:var(--mute)}.bar.in{background:var(--sea)}
+.gust{position:absolute;left:3px;right:3px;height:2px;background:var(--ink)}
+.min{position:absolute;left:0;right:0;border-top:1px dashed var(--soft)}
+.hours .past{opacity:.4}.hours .v{font-weight:700;font-size:15px}.hours svg{width:18px;height:18px;display:block;margin:auto}
+.dirs{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
+.dirs li,.info li{margin-top:6px}.dirs ul{list-style:none;padding:0}.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin-top:14px}
+.months button{border:0;background:none;padding:0;cursor:pointer;border-radius:6px;font-size:14px}
+.months .col{height:150px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 2px}
+.months .n{font-weight:700;font-variant-numeric:tabular-nums}
+.months .a{background:var(--sea);margin-top:2px}.months .b{background:var(--mute)}.months .z{background:var(--maybe);margin-top:2px}.months .top{border-radius:4px 4px 0 0}
+.months .m{display:block;padding:6px 0 8px;border-top:1px solid var(--line)}
+.months [aria-pressed=true]{background:var(--fill)}.months [aria-pressed=true] .m{font-weight:800}
+.season{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin-top:6px}
+.season span{height:12px;background:var(--fill)}.season .on{background:var(--kite)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:14px;color:var(--soft)}
+.rank{list-style:none;padding:0;margin-top:8px}
+.rank button{display:grid;grid-template-columns:128px minmax(0,1fr) 92px;gap:10px;align-items:center;width:100%;min-height:44px;border:0;background:none;padding:0;text-align:left;cursor:pointer;font-size:15px}
+.rank .t{height:14px;background:var(--fill);border-radius:0 4px 4px 0}.rank .t i{display:block;height:100%;background:var(--sea);border-radius:0 4px 4px 0}
+.rank .r{text-align:right;font-size:14px;white-space:nowrap}.rank [aria-current=true]{font-weight:700}
+.cfg{margin-top:34px;padding:18px;border-radius:6px;background:var(--fill)}.cfg h2{margin-top:0}
+.cfg label{display:flex;justify-content:space-between;margin-top:14px;font-weight:500}.cfg output{font-weight:800}
+.cfg input[type=range]{width:100%;height:36px;accent-color:var(--kite);margin:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px}
+.seg button{min-height:52px;border:2px solid transparent;border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;line-height:1.25;padding:4px}
+.seg [aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.info ul{padding-left:20px}footer{margin-top:28px}
+.retry{min-height:44px;margin-top:10px;padding:0 18px;border:0;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+@media(max-width:900px){.app{display:block;height:auto}.mapbox{height:42dvh;min-height:260px}#panel{padding:18px 16px 40px}.spots{margin-inline:-16px;padding-inline:16px}h1{font-size:29px}
+.verdict{grid-template-columns:minmax(0,1fr) 132px}.verdict strong{font-size:22px}.kite svg{height:68px}.kite output{font-size:25px}.dirs{grid-template-columns:124px minmax(0,1fr)}.rank button{grid-template-columns:118px minmax(0,1fr) 92px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="mapbox"><div id="map" role="region" aria-label="Mapa dos picos"></div>
+    <div class="regions"><button data-r="tudo">Todos</button><button data-r="br">Brasil</button><button data-r="bc">BC</button></div></div>
+  <main id="panel">
+    <nav class="spots" id="spots" aria-label="Picos"></nav>
+    <h1 id="name"></h1><p class="sub" id="place"></p>
+    <div class="tabs" role="tablist"><button role="tab" id="t-agora" aria-controls="view">Agora</button><button role="tab" id="t-epoca" aria-controls="view">Melhor época</button></div>
+    <section id="view" role="tabpanel" aria-live="polite"></section>
+    <section class="cfg"><h2>Seu ajuste</h2><p class="small">Fica salvo só neste navegador.</p>
+      <label for="peso">Peso <output id="o-peso"></output></label><input type="range" id="peso" min="35" max="120" step="1">
+      <label for="min">Vento mínimo <output id="o-min"></output></label><input type="range" id="min" min="8" max="18" step="1">
+      <label>Nível</label><div class="seg" id="nivel"></div></section>
+    <section class="info" id="info"></section>
+    <footer class="small"><p>Dados de vento: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). O kite sugerido é uma estimativa por peso e vento; prancha, rajada e nível mudam a escolha. Confirme no pico, com a escola ou com quem veleja lá, antes de entrar na água.</p></footer>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>
+{
+/* ============ PICOS ============
+   Para adicionar um pico, copie um bloco e troque os valores.
+   lat/lon = onde a bolinha aparece. sea = ponto no mar usado para ler o vento.
+   ok / bad = faixas de direção de onde o vento VEM, em graus (0 norte, 90 leste, 180 sul, 270 oeste).
+   season = meses da temporada segundo fontes locais (1 a 12). blind = o histórico do modelo não serve aqui. */
+const SPOTS=[
+{id:'barra',r:'br',name:'Barra da Tijuca',place:'Praia do Pepê, Rio de Janeiro',lat:-23.0158,lon:-43.3053,sea:[-23.05,-43.32],tz:'America/Sao_Paulo',
+ ok:[55,250],bad:[290,45],season:[9,10,11,12],src:['Unplug Kitesurf','https://www.unplug-kitesurf.com/spots/barra-da-tijuca-brazil'],
+ good:'leste é o clássico; sudoeste costuma vir com ondulação',
+ warn:'O vento da tarde aqui é em parte térmico, e o modelo pode mostrar menos do que sopra na praia.',
+ info:['Praia cheia: há área certa para o kite, longe dos banhistas.','Correnteza e ondas; tem salva-vidas.']},
+{id:'cumbuco',r:'br',name:'Cumbuco',place:'Caucaia, Ceará',lat:-3.6245,lon:-38.731,sea:[-3.60,-38.72],tz:'America/Fortaleza',
+ ok:[10,125],bad:[165,300],season:[7,8,9,10,11,12],src:['IKO','https://www.ikointl.com/pt-br/destinos/kitesurfing-brazil/spots/cumbuco'],
+ good:'alísios de leste; de manhã cedo costuma virar para sudeste',
+ info:['O auge costuma ser de agosto a novembro.','Fica a uns 30 km de Fortaleza.']},
+{id:'squamish',r:'bc',name:'Squamish',place:'Squamish Spit, British Columbia',lat:49.6812,lon:-123.1767,sea:[49.67,-123.18],tz:'America/Vancouver',
+ ok:[157,265],bad:[315,100],season:[5,6,7,8,9],seasonText:'de 15 de maio a 15 de setembro',blind:true,src:['MACkite','https://www.mackiteboarding.com/news/kiteboarding-travel-guide-squamish-bc-canada-destinations-ep-04/'],
+ good:'térmico de sul-sudoeste, subindo o fiorde',
+ warn:'O modelo não enxerga o vento térmico daqui. Em julho de 2025 ele mostrava de 7 a 12 nós, e o guia local fala em 16 a 30 nós no verão. Olhe a <a href="https://www.windfinder.com/windstatistics/squamish_spit">estação do Spit</a> antes de ir.',
+ info:['Pico para avançados: decolagem estreita, de pedra. Iniciante, só com escola e barco.','O kite é proibido na praia do Sp\'akw\'us Feather Park desde 2024. O acesso é pela Spit Island, com a <a href="https://www.exploresquamish.com/explore/wind-kite-surfing">Squamish Windsports Society</a> (barco e passe).']},
+{id:'spanish',r:'bc',name:'Spanish Banks',place:'Vancouver, British Columbia',lat:49.2793,lon:-123.2335,sea:[49.30,-123.27],tz:'America/Vancouver',
+ ok:[250,345],bad:[115,235],src:['Destination Vancouver','https://destinationvancouver.com/activities/water-sports/windsurfing-kiteboarding/'],
+ good:'oeste e noroeste',
+ warn:'O vento é lido em mar aberto e pode ser mais forte que na praia.',
+ info:['O kite só é permitido na Spanish Banks Extension, no extremo oeste. Confira a <a href="https://vancouver.ca/parks-recreation-culture/windsurfing-skimboarding-and-standup-paddling.aspx">regra da cidade</a> antes de ir.','Fique a pelo menos 300 m das praias de banho.']},
+{id:'garry',r:'bc',name:'Garry Point Park',place:'Steveston, Richmond, British Columbia',lat:49.1245,lon:-123.1975,sea:[49.10,-123.27],tz:'America/Vancouver',
+ ok:[170,300],bad:[10,125],unsure:true,src:['Cidade de Richmond','https://richmond.ca/parks-recreation/parks/DesignatedParkActivityArea.htm'],
+ good:'sul a oeste, pela posição da praia (sem fonte local)',
+ warn:'Não achamos confirmação de que dá para velejar na água aqui. O que a cidade libera é power kite <strong>em terra</strong>, em área marcada e com permissão. Use este ponto só para ver o vento.',
+ info:['A cidade avisa que o rio Fraser é rápido, com corrente muito forte, e que não há salva-vidas.','Dúvidas sobre power kite: parks@richmond.ca.']},
+{id:'boundary',r:'bc',name:'Boundary Bay',place:'Tsawwassen, British Columbia',lat:49.0086,lon:-123.0366,sea:[49.01,-122.97],tz:'America/Vancouver',
+ ok:[90,200],bad:[225,350],season:[1,2,3,4,5,9,10,11,12],src:['Unplug Kitesurf','https://www.unplug-kitesurf.com/spots/boundary-bay-canada'],
+ good:'sudeste a sul',
+ info:['Água rasa, bom para aprender. Na maré baixa, a caminhada até a água é longa.','No inverno a água fica entre 5 e 12 °C: precisa de roupa grossa ou seca.','A praia do parque regional ao lado não permite kite.']}
+];
+const LEVELS=[['Iniciante',20],['Intermediário',25],['Avançado',30]];
+const M=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MF=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const D16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+const D8=['norte','nordeste','leste','sudeste','sul','sudoeste','oeste','noroeste'];
+const H0=7,H1=20,NH=H1-H0+1,LAST=new Date().getFullYear()-1,FIRST=LAST-3;
+const $=i=>document.getElementById(i),n1=x=>String(Math.round(x*10)/10).replace('.',',');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const cfg=Object.assign({peso:70,min:12,nivel:0},store.get('kite.cfg'));
+const S={spot:SPOTS[0],tab:'agora',day:0,month:new Date().getMonth(),fc:null,fcErr:'',fcAt:0,hist:{},histErr:''};
+const maxW=()=>LEVELS[cfg.nivel][1];
+
+/* ---------- contas ---------- */
+const inArc=(d,[a,b])=>a<=b?d>=a&&d<=b:d>=a||d<=b;
+const dirClass=(s,d)=>inArc(d,s.ok)?'ok':inArc(d,s.bad)?'bad':'mid';
+const kiteSize=v=>cfg.peso*2.2/v;
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const dirMean=a=>(Math.atan2(mean(a.map(d=>Math.sin(d*Math.PI/180))),mean(a.map(d=>Math.cos(d*Math.PI/180))))*180/Math.PI+360)%360;
+const d8=d=>D8[Math.round(d/45)%8],d16=d=>D16[Math.round(d/22.5)%16];
+function longestRun(hs,test){let best=[],cur=[];for(const h of hs){if(test(h)&&(!cur.length||h.h===cur[cur.length-1].h+1))cur.push(h);else cur=test(h)?[h]:[];if(cur.length>best.length||(cur.length===best.length&&cur.length&&mean(cur.map(x=>x.v))>mean(best.map(x=>x.v))))best=cur.slice()}return best}
+function judge(s,hs){
+  const day=hs.filter(h=>h.day),fits=v=>v>=cfg.min-.5&&v<maxW()+.5,sail=h=>fits(h.v)&&dirClass(s,h.d)!=='bad';
+  const w=longestRun(day,sail),peak=day.length?Math.max(...day.map(h=>h.v)):0;
+  if(!day.length)return{c:'bad',t:'O dia já acabou',p:'Escolha outro dia abaixo.',w:[],peak};
+  if(!w.length){
+    if(day.filter(h=>h.v>=maxW()+.5).length>=2)return{c:'bad',t:'Vento forte demais',p:`Passa de ${maxW()} nós, o limite do seu nível.`,w,peak};
+    if(day.some(h=>h.v>=cfg.min-.5))return{c:'bad',t:'Direção ruim',p:'Tem vento, mas ele sopra para fora da praia.',w,peak};
+    return{c:'bad',t:'Vento fraco',p:`O máximo ${hs.today?'que resta hoje':'do dia'} é ${Math.round(peak)} nós. Você pediu pelo menos ${cfg.min}.`,w,peak}}
+  const v=mean(w.map(h=>h.v)),d=dirMean(w.map(h=>h.d)),g=Math.max(...w.map(h=>h.g||0)),rain=Math.max(...w.map(h=>h.r??0)),why=[];
+  let c='good',t='Dá velejo';
+  if(w.length<3){c='maybe';t='Janela curta'}
+  if(w.filter(h=>dirClass(s,h.d)==='ok').length<w.length/2){c='maybe';why.push('a direção pede atenção')}
+  if(g>v*1.5||g>maxW()+5){c='maybe';why.push(`rajadas de até ${Math.round(g)} nós`)}
+  if(rain>=60){c='maybe';why.push(`chuva provável (${rain}%)`)}
+  if(c==='maybe'&&t==='Dá velejo')t='Dá, com atenção';
+  if(s.unsure){c='maybe';t='Tem vento'}
+  return{c,t,p:`Das ${w[0].h}h às ${w[w.length-1].h+1}h, uns ${Math.round(v)} nós de ${d8(d)}${why.length?'. Cuidado: '+why.join(', '):''}.`,w,v,peak}}
+
+/* ---------- dados ---------- */
+async function getJSON(u){let r;try{r=await fetch(u)}catch{throw Error('Sem conexão com o Open-Meteo. Confira a internet e tente de novo.')}
+  if(r.status===429){const j=await r.json().catch(()=>({}));const e=Error(/daily/i.test(j.reason||'')?'O limite diário gratuito do Open-Meteo acabou nesta rede. Volta amanhã.':'Muitas consultas seguidas ao Open-Meteo. Espere um minuto e tente de novo.');e.wait=!/daily/i.test(j.reason||'');throw e}
+  if(!r.ok)throw Error('O Open-Meteo respondeu com erro ('+r.status+'). Tente de novo daqui a pouco.');return r.json()}
+async function loadForecast(){
+  S.fcErr='';
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+SPOTS.map(s=>s.sea[0])+'&longitude='+SPOTS.map(s=>s.sea[1])+
+  '&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,temperature_2m,is_day&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=auto&forecast_days=7&cell_selection=sea';
+  try{const j=await getJSON(u),fc={};
+    j.forEach((x,i)=>{const h=x.hourly,now=new Date(Date.now()+x.utc_offset_seconds*1000).toISOString(),days={};
+      h.time.forEach((t,k)=>{const v=h.wind_speed_10m[k],d=h.wind_direction_10m[k];if(v==null||d==null)return;
+        const hr=+t.slice(11,13);(days[t.slice(0,10)]??=[]).push({h:hr,v,g:h.wind_gusts_10m?.[k],d,r:h.precipitation_probability?.[k],c:h.temperature_2m?.[k],day:!!h.is_day[k],past:t.slice(0,13)<now.slice(0,13)})});
+      fc[SPOTS[i].id]={days:Object.entries(days).map(([date,hs])=>({date,hs})),cur:x.current}});
+    S.fc=fc;S.fcAt=Date.now()}catch(e){S.fcErr=e.message}
+  render()}
+const C64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+/* guarda 2 letras por hora: vento em passos de 0,5 nó e direção em 16 setores. Noite = vento 0. */
+function pack(h){const out=[];let row='',mon=-1;
+  h.time.forEach((t,k)=>{const hr=+t.slice(11,13);if(hr<H0||hr>H1)return;
+    const v=h.is_day[k]?h.wind_speed_10m[k]||0:0;row+=C64[Math.min(63,Math.floor(v*2+1e-6))]+C64[Math.round((h.wind_direction_10m[k]||0)/22.5)%16];
+    if(hr===H1){out.push(C64[+t.slice(5,7)]+row);row=''}});return out.join('')}
+const histKey=s=>`kite.h1.${s.id}.${FIRST}-${LAST}`;
+async function loadHist(s){
+  if(s.blind||S.hist[s.id])return;const c=store.get(histKey(s));if(c){S.hist[s.id]=c;return}
+  const j=await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${s.sea[0]}&longitude=${s.sea[1]}&start_date=${FIRST}-01-01&end_date=${LAST}-12-31&hourly=wind_speed_10m,wind_direction_10m,is_day&wind_speed_unit=kn&timezone=${s.tz}&models=ecmwf_ifs&cell_selection=sea`);
+  S.hist[s.id]=pack(j.hourly);store.set(histKey(s),S.hist[s.id])}
+let histBusy=false;
+async function loadAllHist(){
+  if(histBusy)return;histBusy=true;S.histErr='';let tries=0;
+  for(;;){const s=[S.spot,...SPOTS].find(x=>!x.blind&&!S.hist[x.id]);if(!s)break;
+    try{await loadHist(s);render()}catch(e){if(e.wait&&tries++<2){await new Promise(r=>setTimeout(r,61e3));continue}S.histErr=e.message;break}}
+  histBusy=false;render()}
+/* % de dias com 3 h seguidas de vento dentro do ajuste, por mês */
+const memo={};
+function climate(s){const raw=S.hist[s.id];if(!raw)return null;const key=[s.id,cfg.min,maxW()].join();if(memo[key])return memo[key];
+  const W=1+NH*2,res=M.map(()=>({n:0,ok:0,other:0,strong:0,v:[]}));
+  for(let i=0;i+W<=raw.length;i+=W){const m=res[C64.indexOf(raw[i])-1];m.n++;let run=0,any=0,hot=0,hit=false,alt=false,big=false,vs=[];
+    for(let k=0;k<NH;k++){const v=C64.indexOf(raw[i+1+k*2])/2,d=C64.indexOf(raw[i+2+k*2])*22.5,w=v>=cfg.min-.5&&v<maxW()+.5;hot=v>=maxW()+.5?hot+1:0;if(hot>=3)big=true;
+      if(w&&dirClass(s,d)==='ok'){run++;vs.push(v)}else run=0;any=w?any+1:0;if(run>=3)hit=true;if(any>=3)alt=true}
+    if(hit){m.ok++;m.v.push(...vs)}else if(big)m.strong++;else if(alt)m.other++}
+  return memo[key]=res.map(m=>({p:m.n?m.ok/m.n*100:0,q:m.n?m.other/m.n*100:0,z:m.n?m.strong/m.n*100:0,v:m.v.length?mean(m.v):0}))}
+const rate=x=>rateR(Math.round(x)),rateR=p=>p>=50?['good','Ótimo']:p>=30?['good','Bom']:p>=15?['maybe','Às vezes']:['bad','Raro'];
+
+/* ---------- desenho ---------- */
+const ICON={good:'✓',maybe:'!',bad:'✕'};
+const arrow=(d,c)=>`<svg viewBox="0 0 20 20" aria-hidden="true"><path transform="rotate(${d+180} 10 10)" d="M10 1 16 10H12V19H8V10H4Z" fill="${c}"/></svg>`;
+function kiteBox(v){
+  if(!v)return'<div class="kite"></div>';const a=kiteSize(v),k=Math.min(1.12,Math.sqrt(Math.min(a,17)/14)),r=Math.round(a);
+  return`<div class="kite"><svg viewBox="0 0 200 96" role="img" aria-label="Kite de cerca de ${r} metros quadrados"><g transform="translate(100 46) scale(${k}) translate(-100 -46)"><path d="M12 58C28-4 172-4 188 58 160 26 40 26 12 58Z" fill="var(--kite)"/><path d="M57 18 62 34M100 11V33M143 18 138 34" stroke="var(--bg)" stroke-width="3"/></g><path d="M${100-84*k} ${46+12*k} 100 94 ${100+84*k} ${46+12*k}" fill="none" stroke="var(--soft)"/></svg><output>${a>17?'17+':r} m²</output><span class="small">para ${cfg.peso} kg</span></div>`}
+function rose(s,d){
+  const pt=(a,r)=>[75+r*Math.sin(a*Math.PI/180),75-r*Math.cos(a*Math.PI/180)].map(x=>x.toFixed(1)).join(' ');
+  const arc=([a,b],c)=>{const e=b<a?b+360:b;return`<path d="M${pt(a,56)}A56 56 0 ${e-a>180?1:0} 1 ${pt(e,56)}" fill="none" stroke="${c}" stroke-width="12"/>`};
+  return`<svg viewBox="0 0 150 150" role="img" aria-label="Direções do vento em ${s.name}"><circle cx="75" cy="75" r="56" fill="none" stroke="var(--fill)" stroke-width="12"/>${arc(s.bad,'var(--bad)')}${arc(s.ok,'var(--good)')}${[['N',0],['E',90],['S',180],['O',270]].map(([t,a])=>{const[x,y]=pt(a,38).split(' ');return`<text x="${x}" y="${+y+5}" text-anchor="middle" font-size="14" fill="var(--soft)">${t}</text>`}).join('')}${d==null?'':`<path transform="rotate(${d+180} 75 75)" d="M75 50 84 74H78V98H72V74H66Z" fill="var(--ink)"/>`}</svg>`}
+const errBox=(m,f)=>`<div class="note"><b>Não carregou.</b> ${m}<br><button class="retry" data-act="${f}">Tentar de novo</button></div>`;
+const left=(d,i)=>Object.assign(d.hs.filter(h=>!h.past),{today:i===0});
+function viewAgora(s){
+  let out=s.warn?`<p class="note"><b>Atenção.</b> ${s.warn}</p>`:'';
+  if(!S.fc)return out+(S.fcErr?errBox(S.fcErr,'fc'):'<p class="note">Buscando a previsão…</p>');
+  const f=S.fc[s.id],days=f.days,di=Math.min(S.day,days.length-1),J=days.map((d,i)=>judge(s,left(d,i))),j=J[di];
+  const name=(d,i,long)=>i===0?'Hoje':new Date(d+'T12:00Z').toLocaleDateString('pt-BR',{weekday:long?'long':'short',timeZone:'UTC'}).replace('.','');
+  const day=days[di],hs=day.hs.filter(h=>h.h>=H0&&h.h<=H1),top=Math.max(24,...hs.map(h=>h.g||h.v)),inW=new Set(j.w.map(h=>h.h));
+  out+=`<div class="verdict"><div><strong class="${j.c}">${ICON[j.c]} ${j.t}</strong><p>${j.p}</p></div>${kiteBox(j.v)}</div>
+  <div class="days">${days.map((d,i)=>`<button data-day="${i}" aria-pressed="${i===di}" aria-label="${name(d.date,i,1)}, pico de ${Math.round(J[i].peak)} nós, ${J[i].t}">${name(d.date,i)}<b>${Math.round(J[i].peak)}</b><i class="${J[i].c}">${ICON[J[i].c]}</i></button>`).join('')}</div>
+  <p class="small" style="margin-top:6px">Número = vento máximo em nós (hoje, só o que resta do dia). Horário local do pico.</p>
+  <h2>${name(day.date,di,1).replace(/^./,c=>c.toUpperCase())}, ${day.date.slice(8)}/${day.date.slice(5,7)}, hora a hora</h2>
+  <div class="scroll" tabindex="0" aria-label="Tabela hora a hora"><table class="hours"><tr><th scope="row">Hora</th>${hs.map(h=>`<th scope="col">${h.h}</th>`).join('')}</tr>
+  <tr class="bars" aria-hidden="true"><th></th>${hs.map(h=>`<td class="${h.past?'past':''}" title="${h.h}h: ${Math.round(h.v)} nós, rajada ${Math.round(h.g||0)}, ${d16(h.d)}"><span class="min" style="bottom:${cfg.min/top*100}%"></span>${h.g?`<span class="gust" style="bottom:${h.g/top*100}%"></span>`:''}<span class="bar ${inW.has(h.h)?'in':''}" style="height:${h.v/top*120}px"></span></td>`).join('')}</tr>
+  <tr class="v"><th scope="row">Nós</th>${hs.map(h=>`<td>${Math.round(h.v)}</td>`).join('')}</tr>
+  <tr><th scope="row">Rajada</th>${hs.map(h=>`<td>${h.g==null?'–':Math.round(h.g)}</td>`).join('')}</tr>
+  <tr><th scope="row">Vem de</th>${hs.map(h=>`<td>${arrow(h.d,`var(--${{ok:'good',mid:'maybe',bad:'bad'}[dirClass(s,h.d)]})`)}${['N','NE','E','SE','S','SO','O','NO'][Math.round(h.d/45)%8]}</td>`).join('')}</tr>
+  <tr><th scope="row">Chuva %</th>${hs.map(h=>`<td>${h.r??'–'}</td>`).join('')}</tr>
+  <tr><th scope="row">°C</th>${hs.map(h=>`<td>${h.c==null?'–':Math.round(h.c)}</td>`).join('')}</tr></table></div>
+  <div class="legend"><span><span class="key" style="background:var(--sea)"></span>melhor janela</span><span><span class="key" style="background:var(--mute)"></span>resto do dia</span><span>traço cheio: rajada</span><span>tracejado: seu mínimo</span></div>`;
+  const c=f.cur;
+  out+=`<h2>Direção</h2><div class="dirs">${rose(s,c?.wind_direction_10m)}<ul><li>${c?`Agora: <b>${Math.round(c.wind_speed_10m)} nós</b> de ${d8(c.wind_direction_10m)}`:''}</li><li><span class="key" style="background:var(--good)"></span>Boa: ${s.good}</li><li><span class="key" style="background:var(--bad)"></span>Ruim: sopra para fora da praia</li></ul></div>
+  ${S.fcErr?errBox(S.fcErr,'fc'):`<p class="small" style="margin-top:12px">Previsão buscada às ${new Date(S.fcAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}. Depois do terceiro dia, trate como tendência.</p>`}`;
+  return out}
+function viewEpoca(s){
+  const c=climate(s),m=S.month;let out='';
+  const strip=s.season?`<div class="season" role="img" aria-label="Temporada: ${s.season.map(x=>MF[x-1]).join(', ')}">${M.map((_,i)=>`<span class="${s.season.includes(i+1)?'on':''}"></span>`).join('')}</div>`:'';
+  const src=`<a href="${s.src[1]}">${s.src[0]}</a>`;
+  if(s.blind){out+=`<h2>Temporada: ${s.seasonText}</h2><p class="small">Fonte: ${src}. Aqui não mostramos o histórico do modelo, porque ele não enxerga o vento térmico e daria tudo como ruim.</p>
+    <div class="months">${M.map((x,i)=>`<button data-month="${i}" aria-pressed="${i===m}" aria-label="${MF[i]}"><span class="m" style="border:0">${x}</span></button>`).join('')}</div>${strip}`}
+  else if(!c)out+=S.histErr?errBox(S.histErr,'hist'):`<p class="note">Lendo ${LAST-FIRST+1} anos de vento, hora a hora. Só demora na primeira vez.</p>`;
+  else{const best=c.map((x,i)=>[x.p,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]>=5).map(x=>x[1]).sort((a,b)=>a-b),x=c[m],[k,t]=rate(x.p);
+    out+=`<h2>${best.length?'Melhores meses: '+best.map(i=>MF[i]).join(', ').replace(/, ([^,]*)$/,' e $1'):'Nenhum mês se destaca com esse ajuste'}</h2>
+    <p class="small">% dos dias com pelo menos 3 horas seguidas entre ${cfg.min} e ${maxW()} nós, de dia. Anos de ${FIRST} a ${LAST}.</p>
+    <div class="months">${c.map((x,i)=>`<button data-month="${i}" aria-pressed="${i===m}" aria-label="${MF[i]}: ${Math.round(x.p)}% dos dias com direção boa, ${Math.round(x.q)}% com outra direção, ${Math.round(x.z)}% com vento acima do seu limite"><span class="col"><span class="n">${Math.round(x.p)}</span>${[['b',x.q],['z',x.z],['a',x.p]].filter(y=>y[1]>=1).map(([k,y],i)=>`<span class="${k} ${i?'':'top'}" style="height:${y*1.2}px"></span>`).join('')}</span><span class="m">${M[i]}</span></button>`).join('')}</div>${strip}
+    <div class="legend"><span><span class="key" style="background:var(--sea)"></span>direção boa (o número)</span><span><span class="key" style="background:var(--mute)"></span>vento com outra direção</span>${c.some(x=>x.z>=1)?`<span><span class="key" style="background:var(--maybe)"></span>forte demais pro seu nível</span>`:''}${s.season?`<span><span class="key" style="background:var(--kite)"></span>temporada segundo ${src}</span>`:''}</div>
+    <div class="verdict"><div><strong class="${k}">${ICON[k]} ${MF[m][0].toUpperCase()+MF[m].slice(1)}: ${t.toLowerCase()}</strong><p>Uns ${Math.round(x.p*.3)} dias bons no mês${x.v?`, com ${Math.round(x.v)} nós em média`:''}.</p></div>${kiteBox(x.v)}</div>`}
+  if(s.warn&&!s.blind)out+=`<p class="note"><b>Atenção.</b> ${s.warn}</p>`;
+  const rows=SPOTS.map(o=>{const q=climate(o);return{o,p:o.blind?(o.season.includes(m+1)?101:-1):q?q[m].p:-2}}).sort((a,b)=>b.p-a.p);
+  out+=`<h2>Pra onde ir em ${MF[m]}?</h2><p class="small">Toque em outro mês no gráfico para comparar.</p><ul class="rank">${rows.map(({o,p})=>`<li><button data-spot="${o.id}" aria-current="${o===s}"><span>${o.name}</span><span class="t">${o.blind||p<0?'':`<i style="width:${p}%"></i>`}</span><span class="r">${o.blind?(p>0?'na temporada':'fora da época'):p<0?(S.histErr?'sem dados':'lendo…'):Math.round(p)+'% '+rate(p)[1].toLowerCase()}</span></button></li>`).join('')}</ul>`;
+  return out}
+const seen={};
+function render(){
+  const s=S.spot,ae=document.activeElement?.dataset,hold=ae&&['day','month','spot'].find(k=>ae[k]!=null),val=hold&&ae[hold],inView=$('view').contains(document.activeElement),sc=document.querySelector('.scroll')?.scrollLeft||0;
+  $('spots').innerHTML=SPOTS.map(o=>`<button data-spot="${o.id}" aria-pressed="${o===s}">${o.name}</button>`).join('');
+  $('name').textContent=s.name;$('place').textContent=s.place;
+  for(const t of['agora','epoca']){$('t-'+t).setAttribute('aria-selected',S.tab===t);}
+  $('view').innerHTML=S.tab==='agora'?viewAgora(s):viewEpoca(s);
+  const sb=document.querySelector('.scroll');if(sb)sb.scrollLeft=sc;
+  if(hold)(inView?$('view'):$('spots')).querySelector(`[data-${hold}="${val}"]`)?.focus({preventScroll:true});
+  $('info').innerHTML=`<h2>Antes de ir</h2><ul>${s.info.map(x=>`<li>${x}</li>`).join('')}</ul><p class="small" style="margin-top:10px">As faixas de direção vêm das fontes citadas e da posição da praia no mapa. Regras mudam: confirme no local.</p>`;
+  $('peso').value=cfg.peso;$('min').value=cfg.min;$('o-peso').textContent=cfg.peso+' kg';$('o-min').textContent=cfg.min+' nós';
+  $('nivel').innerHTML=LEVELS.map(([n,x],i)=>`<button data-lv="${i}" aria-pressed="${i===cfg.nivel}">${n}<br><span class="small">até ${x} nós</span></button>`).join('');
+  pins()}
+
+/* ---------- mapa ---------- */
+let map=null;const mk={};
+function pinState(s){
+  if(S.tab==='agora'){if(!S.fc)return['','…'];const d=S.fc[s.id].days,i=Math.min(S.day,d.length-1),j=judge(s,left(d[i],i));return[j.c,Math.round(j.peak)]}
+  if(s.blind)return s.season.includes(S.month+1)?['good','✓']:['bad','✕'];const c=climate(s);if(!c)return['','…'];const p=c[S.month].p;return[rate(p)[0],Math.round(p)+'%']}
+function pins(){if(!map)return;for(const s of SPOTS){const[c,t]=pinState(s);mk[s.id].setIcon(L.divIcon({className:'',iconSize:[46,46],html:`<div class="pin ${c} ${s===S.spot?'on':''}">${t}</div>`}));mk[s.id].setZIndexOffset(s===S.spot?1000:0)}}
+function region(r){if(map)map.fitBounds(L.latLngBounds(SPOTS.filter(s=>r==='tudo'||s.r===r).map(s=>[s.lat,s.lon])),{paddingTopLeft:[40,80],paddingBottomRight:[innerWidth<900?110:170,30],maxZoom:11})}
+if(window.L){
+  map=L.map('map',{zoomControl:false,worldCopyJump:true,minZoom:1,maxZoom:16,zoomSnap:.25,zoomDelta:1});L.control.zoom({position:'bottomleft'}).addTo(map);
+  const esri='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_';
+  /* a base vem em tons de cinza; aqui ela vira duas cores sólidas: mar e terra */
+  const SEA=[107,189,209],LAND=[246,241,224],ROAD=[226,217,190];
+  const Flat=L.GridLayer.extend({createTile(c,done){
+    const cv=L.DomUtil.create('canvas','leaflet-tile');cv.width=cv.height=256;const g=cv.getContext('2d',{willReadFrequently:true}),im=new Image();im.crossOrigin='anonymous';
+    im.onload=()=>{g.drawImage(im,0,0,256,256);try{const px=g.getImageData(0,0,256,256),q=px.data;
+      for(let i=0;i<q.length;i+=4){const l=(q[i]+q[i+1]+q[i+2])/3,t=Math.max(0,Math.min(1,(l-209)/20)),k=Math.max(0,Math.min(1,(l-241)/12));
+        for(let n=0;n<3;n++){const z=SEA[n]+(LAND[n]-SEA[n])*t;q[i+n]=z+(ROAD[n]-z)*k}}
+      g.putImageData(px,0,0)}catch{}done(null,cv)};
+    im.onerror=()=>done(Error('tile'),cv);
+    const n=2**c.z;im.src=esri+`Base/MapServer/tile/${c.z}/${c.y}/${((c.x%n)+n)%n}`;return cv}});
+  new Flat({maxZoom:16,attribution:'Mapa: Esri, HERE, Garmin, © OpenStreetMap'}).addTo(map);
+  L.tileLayer(esri+'Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
+  for(const s of SPOTS)mk[s.id]=L.marker([s.lat,s.lon],{title:s.name,alt:s.name,icon:L.divIcon({className:'',iconSize:[46,46]})}).bindTooltip(s.name,{permanent:true,direction:'right',offset:[24,0]}).on('click',()=>pick(s.id,true));
+  /* de longe, os picos de BC se juntam em uma bolinha só */
+  mk.bc=L.marker([49.3,-123.2],{title:'Picos de British Columbia',alt:'Picos de British Columbia',icon:L.divIcon({className:'',iconSize:[46,46],html:'<div class="pin">'+SPOTS.filter(s=>s.r==='bc').length+'</div>'})}).bindTooltip('British Columbia',{permanent:true,direction:'right',offset:[24,0]}).on('click',()=>region('bc'));
+  const near=()=>{const far=map.getZoom()<8;for(const s of SPOTS)(far&&s.r==='bc')?mk[s.id].remove():mk[s.id].addTo(map);far?mk.bc.addTo(map):mk.bc.remove()};
+  map.on('zoomend',near);map.whenReady(near);
+  region('tudo')}
+else $('map').innerHTML='<p style="color:#fff;padding:80px 20px">O mapa não carregou. Escolha o pico na lista.</p>';
+
+/* ---------- ações ---------- */
+function pick(id,stay){const s=SPOTS.find(x=>x.id===id);if(!s)return;S.spot=s;if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
+  if(map&&!stay)map.setView([s.lat,s.lon],12);else if(map&&map.getZoom()<8)map.setView([s.lat,s.lon],11);
+  render();$('panel').scrollTop=0;$('spots').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'});if(S.tab==='epoca')loadAllHist()}
+function setTab(t){S.tab=t;render();if(t==='epoca')loadAllHist()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.spot)pick(d.spot);else if(d.day!=null){S.day=+d.day;render()}else if(d.month!=null){S.month=+d.month;render()}
+  else if(d.r)region(d.r);else if(d.lv!=null){cfg.nivel=+d.lv;store.set('kite.cfg',cfg);render();$('nivel').querySelector('[aria-pressed=true]').focus()}
+  else if(d.act==='fc')loadForecast();else if(d.act==='hist')loadAllHist();
+  else if(b.id==='t-agora')setTab('agora');else if(b.id==='t-epoca')setTab('epoca')});
+for(const k of['peso','min'])$(k).addEventListener('input',e=>{cfg[k]=+e.target.value;store.set('kite.cfg',cfg);render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-S.fcAt>30*6e4)loadForecast()});
+window.addEventListener('hashchange',()=>pick(location.hash.slice(1)));
+if(location.hash&&SPOTS.some(s=>s.id===location.hash.slice(1)))pick(location.hash.slice(1));else render();
+loadForecast();
+}
+</script>
+</body>
+</html>
