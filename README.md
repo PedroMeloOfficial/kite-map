@@ -1,29 +1,63 @@
-# Mapa de kite
+# Kite map
 
-Mapa 2D de picos de kitesurf no Brasil e em British Columbia. Cada pico mostra:
+A 2D map of kitesurfing spots in Brazil and British Columbia. Tap a spot to see:
 
-- **Agora:** previsão de 7 dias, melhor janela do dia, direção do vento e tamanho de kite sugerido.
-- **Melhor época:** % de dias velejáveis por mês, com os últimos 4 anos completos.
+- **Now:** 7-day forecast, best window of each day, wind direction and suggested kite size.
+- **Best season:** % of rideable days per month over the last 4 full years, and a comparison between spots.
 
-É um arquivo só, sem instalação e sem chave de API.
+The kite size adapts to your weight, and the ratings adapt to your level and minimum wind. Available in English and Portuguese.
 
-## Publicar no GitHub Pages
+Plain HTML, CSS and JavaScript: no build step, no dependencies to install and no API key.
 
-1. Envie `index.html` e `README.md` para a raiz de um repositório público.
-2. Em **Settings > Pages**, escolha **Deploy from a branch**, `main`, pasta `/ (root)`, e salve.
-3. Em alguns minutos o site abre em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+## Run locally
 
-## Adicionar um pico
+JavaScript modules need a web server, so opening `index.html` directly will not work.
 
-Abra `index.html`, procure por `const SPOTS` e copie um bloco. Os campos estão explicados no comentário logo acima. O ponto `sea` precisa ficar no mar, senão a leitura pega vento de terra.
+```sh
+npm start   # serves the site at http://localhost:8000 (needs Python 3)
+npm test    # runs the tests (needs Node.js 20 or newer)
+```
 
-## Limites
+## Project structure
 
-- O vento vem de modelos com malha de cerca de 9 km. Vento térmico e efeito de montanha aparecem fracos ou não aparecem. Squamish é o caso extremo, por isso usa a temporada informada por fontes locais.
-- O tamanho de kite é uma estimativa: `peso (kg) × 2,2 ÷ vento (nós)`.
-- As faixas de direção são aproximadas. Confirme as condições e as regras no local.
+```
+index.html          page structure
+css/style.css       styles, light and dark
+assets/             icon
+js/
+  app.js            entry point: draws the panel and answers taps
+  spots.js          the spots, with their coordinates, directions and texts
+  config.js         levels, hours and years used in the calculations
+  state.js          screen state and saved settings
+  api.js            Open-Meteo requests
+  wind.js           direction, kite size and daily rating
+  history.js        compact wind history and monthly statistics
+  results.js        combines data and settings for the views
+  map.js            Leaflet map and pins
+  i18n/             one file per language
+  views/            the "Now" and "Best season" tabs
+tests/              tests for the calculations and translations
+```
 
-## Créditos
+## Contributing
 
-- Dados de vento: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. API gratuita para uso não comercial.
-- Mapa: Esri, com dados OpenStreetMap. Biblioteca: Leaflet.
+Issues and pull requests are welcome.
+
+- **Add a spot:** copy a block in `js/spots.js`; the fields are explained at the top of the file. `windPoint` must be at sea, otherwise the wind is read over land. Please cite a source for directions, season and rules.
+- **Add a language:** copy `js/i18n/en.js`, translate it, register it in `js/i18n/index.js` and add the texts of each spot.
+- Run `npm test` before opening a pull request.
+
+## How the numbers work
+
+- **Rideable day:** at least 3 hours in a row, in daylight, with wind inside your range and a good direction for the beach.
+- **Kite size:** `weight (kg) × 2.2 ÷ wind (knots)`. It is an estimate; board, gusts and level change the choice.
+
+## Limits
+
+- The wind comes from weather models with cells of about 9 km. Thermal winds and mountain effects show up weak or not at all. Squamish is the extreme case, so it shows the season from a local source instead.
+- Direction ranges are approximate. Always check conditions and local rules before riding.
+
+## Credits
+
+- Wind data: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0, free for non-commercial use.
+- Map: Esri, with OpenStreetMap data, drawn with [Leaflet](https://leafletjs.com/).
