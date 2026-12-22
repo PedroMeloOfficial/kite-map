@@ -22,14 +22,14 @@ export const errorNote = (error, retryAction) => `
   </div>`;
 
 export const verdictPanel = (rating, title, text, wind) => `
-  <div class="verdict">
+  <div class="verdict ${wind ? '' : 'no-kite'}">
     <div><strong class="${rating}">${ICONS[rating]} ${title}</strong><p>${text}</p></div>
     ${kiteFigure(wind)}
   </div>`;
 
 /* Drawing of the kite, which grows with the suggested size. */
 function kiteFigure(wind) {
-  if (!wind) return '<div class="kite"></div>';
+  if (!wind) return '';
   const size = kiteSize(settings.weight, wind);
   const rounded = Math.round(size);
   const scale = Math.min(1.12, Math.sqrt(Math.min(size, 17) / 14));

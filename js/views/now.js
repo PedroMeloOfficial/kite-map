@@ -4,7 +4,7 @@ import { FIRST_HOUR, LAST_HOUR } from '../config.js';
 import { spotText, t } from '../i18n/index.js';
 import { dayResults, selectedDay } from '../results.js';
 import { settings, state, windLimits } from '../state.js';
-import { directionRating } from '../wind.js';
+import { directionRating, isSailable } from '../wind.js';
 import { capitalize, errorNote, ICONS, legendItem, verdictPanel, warningNote } from './shared.js';
 
 const CHART_HEIGHT = 120;
@@ -34,9 +34,20 @@ export function nowView(spot) {
 /* index in the 8-point compass of the i18n files */
 const sector = (degrees) => Math.round(degrees / 45) % 8;
 
-function resultText({ verdict, window, wind, direction, cautions, peak }, index) {
+const maxGust = (hours) => Math.round(Math.max(0, ...hours.map((h) => h.gust ?? 0)));
+
+function resultText({ verdict, window, gustHours = [], wind, direction, cautions, peak }, index) {
   if (!window.length) {
-    return t().noWindowText[verdict]({ ...windLimits(), peak: Math.round(peak), isToday: index === 0 });
+    return t().noWindowText[verdict]({
+      ...windLimits(),
+      ...(gustHours.length && {
+        from: gustHours[0].hour,
+        to: gustHours[gustHours.length - 1].hour + 1,
+        gust: maxGust(gustHours),
+      }),
+      peak: Math.round(peak),
+      isToday: index === 0,
+    });
   }
   const text = t().windowText({
     from: window[0].hour,
@@ -56,14 +67,15 @@ function dayName(date, index, style) {
 }
 
 function dayPicker(days, results, selected) {
-  const buttons = days.map(({ date }, i) => {
+  const buttons = days.map(({ date, hours }, i) => {
     const { rating, verdict } = results[i];
     const peak = verdict === 'dayOver' ? '–' : Math.round(results[i].peak);
-    const label = t().dayLabel({ day: dayName(date, i, 'long'), peak, verdict: t().verdicts[verdict] });
+    const gust = verdict === 'dayOver' ? '–' : maxGust(hours.filter((h) => h.isDay && !h.isPast));
+    const label = t().dayLabel({ day: dayName(date, i, 'long'), peak, gust, verdict: t().verdicts[verdict] });
     return `
       <button data-day="${i}" aria-pressed="${i === selected}"
         aria-label="${label}">
-        ${dayName(date, i, 'short')}<b>${peak}</b><i class="${rating}">${ICONS[rating]}</i>
+        ${dayName(date, i, 'short')}<b>${peak}</b><small>${t().gustShort(gust)}</small><i class="${rating}">${ICONS[rating]}</i>
       </button>`;
   });
   return `
@@ -88,11 +100,14 @@ function hourTable(spot, day, result, index) {
     });
   const row = (name, cell) =>
     `<tr><th scope="row">${name}</th>${hours.map((h) => `<td>${cell(h)}</td>`).join('')}</tr>`;
+  /* highlights the hours in which the steady wind reaches the visitor's range */
+  const mark = (wind) =>
+    isSailable(wind, windLimits()) ? `<mark>${Math.round(wind)}</mark>` : Math.round(wind);
   const percent = (value) => `${(value / top) * 100}%`;
   const bar = (h) => `
     <td class="${h.isPast ? 'past' : ''}"
       title="${label(h)}">
-      <span class="min" style="bottom:${percent(settings.min)}"></span>
+      <span class="min" style="bottom:${percent(settings.minWind)}"></span>
       ${h.gust ? `<span class="gust" style="bottom:${percent(h.gust)}"></span>` : ''}
       <span class="bar ${inWindow.has(h.hour) ? 'in' : ''}" style="height:${(h.wind / top) * CHART_HEIGHT}px"></span>
     </td>`;
@@ -103,8 +118,8 @@ function hourTable(spot, day, result, index) {
       <table class="hours">
         <tr><th scope="row">${rows.hour}</th>${hours.map((h) => `<th scope="col">${h.hour}</th>`).join('')}</tr>
         <tr class="bars" aria-hidden="true"><th></th>${hours.map(bar).join('')}</tr>
-        ${row(rows.wind, (h) => Math.round(h.wind)).replace('<tr>', '<tr class="v">')}
-        ${row(rows.gust, (h) => round(h.gust))}
+        ${row(rows.wind, (h) => mark(h.wind)).replace('<tr>', '<tr class="v">')}
+        ${row(rows.gust, (h) => round(h.gust)).replace('<tr>', '<tr class="gusts">')}
         ${row(rows.from, (h) => arrow(h.dir, directionRating(spot, h.dir)) + t().compass8[sector(h.dir)])}
         ${row(rows.rain, (h) => h.rain ?? '–')}
         ${row(rows.temp, (h) => round(h.temp))}

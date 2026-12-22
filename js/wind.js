@@ -57,6 +57,7 @@ export function longestRun(hours, test) {
  *   rating    'good', 'maybe' or 'bad'
  *   verdict   key of the title in the i18n files
  *   window    hours of the best window (empty when there is none)
+ *   gustHours when only the gusts reach the minimum, the hours in which they do
  *   wind      mean wind of the window, in knots
  *   direction mean direction of the window, in degrees
  *   cautions  [{ type, value }], also keys in the i18n files
@@ -72,7 +73,12 @@ export function rateDay(spot, hours, limits) {
     daylight,
     (h) => isSailable(h.wind, limits) && directionRating(spot, h.dir) !== 'bad',
   );
-  if (!window.length) return { ...none, verdict: reasonForNoWindow(daylight, limits), peak };
+  if (!window.length) {
+    const verdict = reasonForNoWindow(daylight, limits);
+    const gustHours = verdict === 'tooWeak' ? gustWindow(spot, daylight, limits) : [];
+    if (gustHours.length < MIN_SESSION_HOURS) return { ...none, verdict, peak };
+    return { ...none, rating: 'maybe', verdict: 'gustsOnly', gustHours, peak };
+  }
 
   const wind = mean(window.map((h) => h.wind));
   const direction = meanDirection(window.map((h) => h.dir));
@@ -93,6 +99,10 @@ export function rateDay(spot, hours, limits) {
   const rating = verdict === 'good' ? 'good' : 'maybe';
   return { rating, verdict, window, wind, direction, cautions, peak };
 }
+
+/* Longest run in which the gusts, but not the steady wind, reach the minimum. */
+const gustWindow = (spot, daylight, limits) =>
+  longestRun(daylight, (h) => isAboveMin(h.gust ?? 0, limits) && directionRating(spot, h.dir) !== 'bad');
 
 function reasonForNoWindow(daylight, limits) {
   if (daylight.filter((h) => isAboveMax(h.wind, limits)).length >= 2) return 'tooStrong';

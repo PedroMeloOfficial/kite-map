@@ -10,8 +10,8 @@ export const LEVELS = [
 export const FIRST_HOUR = 7;
 export const LAST_HOUR = 20;
 
-/* A session counts as good from 3 hours in a row. */
-export const MIN_SESSION_HOURS = 3;
+/* A day counts as good from 2 hours in a row. */
+export const MIN_SESSION_HOURS = 2;
 
 /* History covers the last 4 full years. */
 export const LAST_YEAR = new Date().getFullYear() - 1;

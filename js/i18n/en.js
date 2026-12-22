@@ -71,6 +71,7 @@ export default {
     tooStrong: 'Too much wind',
     offshore: 'Bad direction',
     tooWeak: 'Not enough wind',
+    gustsOnly: 'Gusts only',
   },
   windowText: ({ from, to, wind, direction }) =>
     `From ${from}:00 to ${to}:00, about ${wind} knots from the ${directions[direction]}`,
@@ -84,15 +85,20 @@ export default {
     dayOver: () => 'Pick another day below.',
     tooStrong: ({ max }) => `It goes over ${max} knots, the limit for your level.`,
     offshore: () => 'There is wind, but it blows away from the beach.',
+    gustsOnly: ({ from, to, gust, peak, min }) =>
+      `Gusts reach ${gust} knots from ${from}:00 to ${to}:00, but the steady wind stays at ${peak}. You asked for at least ${min}.`,
     tooWeak: ({ peak, min, isToday }) =>
       `The most ${isToday ? 'left for today' : 'for the day'} is ${peak} knots. You asked for at least ${min}.`,
   },
-  dayLabel: ({ day, peak, verdict }) => `${day}, peak of ${peak} knots, ${verdict}`,
-  dayHint: 'Number = strongest wind in knots (for today, only the hours left). Local time at the spot.',
+  dayLabel: ({ day, peak, gust, verdict }) =>
+    `${day}, wind up to ${peak} knots, gusts up to ${gust}, ${verdict}`,
+  gustShort: (n) => `G ${n}`,
+  dayHint:
+    'Large number = strongest steady wind; G = strongest gust, in knots. For today, only the hours left. Local time.',
   hourByHour: (day) => `${day}, hour by hour`,
   hourTable: 'Hour by hour table',
   hourLabel: ({ hour, wind, gust, direction }) => `${hour}:00: ${wind} knots, gusts ${gust}, ${direction}`,
-  rows: { hour: 'Hour', wind: 'Knots', gust: 'Gusts', from: 'From', rain: 'Rain %', temp: '°C' },
+  rows: { hour: 'Hour', wind: 'Wind', gust: 'Gusts', from: 'From', rain: 'Rain %', temp: '°C' },
   legend: {
     window: 'best window',
     rest: 'rest of the day',

@@ -49,7 +49,7 @@ Issues and pull requests are welcome.
 
 ## How the numbers work
 
-- **Rideable day:** at least 3 hours in a row, in daylight, with wind inside your range and a good direction for the beach.
+- **Rideable day:** at least 2 hours in a row, in daylight, with wind inside your range and a good direction for the beach. Only the steady wind counts; days in which just the gusts reach your minimum show as "Gusts only".
 - **Kite size:** `weight (kg) × 2.2 ÷ wind (knots)`. It is an estimate; board, gusts and level change the choice.
 
 ## Limits

@@ -70,6 +70,7 @@ export default {
     tooStrong: 'Vento forte demais',
     offshore: 'Direção ruim',
     tooWeak: 'Vento fraco',
+    gustsOnly: 'Só na rajada',
   },
   windowText: ({ from, to, wind, direction }) =>
     `Das ${from}h às ${to}h, uns ${wind} nós de ${directions[direction]}`,
@@ -83,15 +84,20 @@ export default {
     dayOver: () => 'Escolha outro dia abaixo.',
     tooStrong: ({ max }) => `Passa de ${max} nós, o limite do seu nível.`,
     offshore: () => 'Tem vento, mas ele sopra para fora da praia.',
+    gustsOnly: ({ from, to, gust, peak, min }) =>
+      `A rajada chega a ${gust} nós das ${from}h às ${to}h, mas o vento firme fica em ${peak}. Você pediu pelo menos ${min}.`,
     tooWeak: ({ peak, min, isToday }) =>
       `O máximo ${isToday ? 'que resta hoje' : 'do dia'} é ${peak} nós. Você pediu pelo menos ${min}.`,
   },
-  dayLabel: ({ day, peak, verdict }) => `${day}, pico de ${peak} nós, ${verdict}`,
-  dayHint: 'Número = vento máximo em nós (hoje, só o que resta do dia). Horário local do pico.',
+  dayLabel: ({ day, peak, gust, verdict }) =>
+    `${day}, vento de até ${peak} nós, rajada de até ${gust}, ${verdict}`,
+  gustShort: (n) => `R ${n}`,
+  dayHint:
+    'Número grande = vento firme máximo; R = rajada máxima, em nós. Hoje, só o que resta do dia. Horário local.',
   hourByHour: (day) => `${day}, hora a hora`,
   hourTable: 'Tabela hora a hora',
   hourLabel: ({ hour, wind, gust, direction }) => `${hour}h: ${wind} nós, rajada ${gust}, ${direction}`,
-  rows: { hour: 'Hora', wind: 'Nós', gust: 'Rajada', from: 'Vem de', rain: 'Chuva %', temp: '°C' },
+  rows: { hour: 'Hora', wind: 'Vento', gust: 'Rajada', from: 'Vem de', rain: 'Chuva %', temp: '°C' },
   legend: {
     window: 'melhor janela',
     rest: 'resto do dia',

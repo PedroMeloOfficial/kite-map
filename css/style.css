@@ -578,3 +578,22 @@ footer {
   color: inherit;
   font: inherit;
 }
+
+/* steady wind and gusts */
+.days small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+.hours mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--sea);
+  color: var(--bg);
+}
+.hours .gusts {
+  color: var(--soft);
+}
+.verdict.no-kite {
+  grid-template-columns: minmax(0, 1fr);
+}
